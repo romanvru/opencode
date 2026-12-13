@@ -8,6 +8,9 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
 import { displayName } from "@opencode/ui/project-avatar"
+import { homeProjectDirectories } from "@/shell/layout/helpers"
+import { addProjects } from "@/home/projects/add"
+import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { homeSessionsQuery } from "@/home/sessions/queries"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
@@ -134,6 +137,7 @@ export function SidebarCustomized(props: {
   const tabs = useTabs()
 
   const actions = createProjectSessionActions()
+  const pickDirectory = useDirectoryPicker()
 
   const settingsSurface = useSettingsSurface()
 
@@ -727,6 +731,25 @@ export function SidebarCustomized(props: {
 
   const anyUnread = () => visibleRows().some(isUnread)
 
+  const projectServers = () =>
+    servers.visible.filter((conn) => !local.filters.server.length || local.filters.server.includes(ServerConnection.key(conn)))
+
+  function chooseProject(conn: ServerConnection.Any) {
+    pickDirectory({
+      server: conn,
+      title: language.t("command.project.open"),
+      onSelect: async (result) => {
+        const directories = homeProjectDirectories(result)
+        const ctx = ctxOf(ServerConnection.key(conn))
+
+        if (!ctx || directories.length === 0) return
+        const project = await addProjects(ctx, directories)
+
+        if (project) actions.openProjectNewSession(conn, project.worktree)
+      },
+    })
+  }
+
   const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.project.length
 
   return (
@@ -747,6 +770,42 @@ export function SidebarCustomized(props: {
           onResetFilters={() => setLocal("filters", { status: [], server: [], project: [] })}
           onMarkRead={markAllRead}
         />
+        <Show
+          when={projectServers().length > 1}
+          fallback={
+            <IconButton
+              icon={<Icon name="folder-add-left" />}
+              variant="ghost-muted"
+              size="small"
+              aria-label={language.t("home.project.add")}
+              title={language.t("home.project.add")}
+              disabled={!connected().includes(projectServers()[0])}
+              onClick={() => chooseProject(projectServers()[0])}
+            />
+          }
+        >
+          <Menu gutter={4} modal={false} placement="bottom-end">
+            <Menu.Trigger
+              as={IconButton}
+              icon={<Icon name="folder-add-left" />}
+              variant="ghost-muted"
+              size="small"
+              aria-label={language.t("home.project.add")}
+              title={language.t("home.project.add")}
+            />
+            <Menu.Portal>
+              <Menu.Content>
+                <For each={projectServers()}>
+                  {(conn) => (
+                    <Menu.Item disabled={!connected().includes(conn)} onSelect={() => chooseProject(conn)}>
+                      {servers.label(conn)}
+                    </Menu.Item>
+                  )}
+                </For>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+        </Show>
         <IconButton
           icon={<Icon name="plus" />}
           variant="ghost-muted"
