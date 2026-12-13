@@ -525,6 +525,13 @@ test("customized vertical sidebar merges a project across servers and narrows it
 
   const titles = sidebar.locator("[data-titlebar-tab-slot] [data-titlebar-tab-title]")
 
+  const addProject = page.getByRole("button", { name: "Add project", exact: true })
+  await addProject.click()
+  const destinations = page.getByRole("menuitem")
+  await expect(destinations).toHaveCount(2)
+  await destinations.last().click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.keyboard.press("Escape")
   await expect(groups).toHaveText([/shared$/])
   await expect(titles).toHaveText([local.title, remote.title])
   // Only the tab from the other machine names its server.
@@ -574,6 +581,10 @@ test("customized vertical sidebar merges a project across servers and narrows it
   await page.keyboard.press("Escape")
   await expect(titles).toHaveText([local.title, remote.title])
   await expect(sidebar.getByRole("button", { name: recent.title })).toHaveCount(0)
+  await addProject.click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByRole("menuitem")).toHaveCount(0)
+  await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "View options" }).click()
   await menu.getByRole("menuitem", { name: "Reset filters" }).click()
   await expect(sidebar.getByRole("button", { name: recent.title })).toBeVisible()
